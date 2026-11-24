@@ -208,7 +208,7 @@ if (!servicioConfigurado()) {
   console.warn('[sincro-odoo-depofis]   `sincronizar.py` no va a poder publicar ninguna corrida.');
 }
 
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, '127.0.0.1', () => {
   console.log(`[sincro-odoo-depofis] escuchando en :${PORT} · env=${process.env.NODE_ENV || 'development'}`);
 });
 
