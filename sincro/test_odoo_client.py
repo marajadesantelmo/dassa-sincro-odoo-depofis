@@ -71,17 +71,30 @@ class TestEspera(unittest.TestCase):
         self.assertEqual(odoo.Conexion().make_connection('odoo').timeout, 300)
 
     def test_sin_respuesta_la_corrida_no_sigue_con_el_siguiente(self):
-        filas = []
         escritor = sincronizar.Escritor('aplicacion', None)
         vals = {'depofis_code': '1', 'vat': '1'}
-        for error, sigue in ((TimeoutError('timed out'), False), (RuntimeError('dato inválido'), True)):
-            conteo = collections.Counter()
-            with mock.patch.object(odoo, 'search_count', side_effect=error):
-                with contextlib.nullcontext() if sigue else self.assertRaises(TimeoutError):
-                    sincronizar.ejecutar_alta_cliente(
-                        escritor, {}, vals, [], conteo, mock.Mock(agregar=filas.append))
-            self.assertEqual(conteo['error'], 1)
-        self.assertEqual([f['accion'] for f in filas], ['error', 'error'])     # las dos quedan a la vista
+        concepto = mock.Mock(codigo=1, detalle='x', us_del=None, grupo=None, gravado='S', importe=1, calcula=None)
+        dos = mock.Mock(conceptos=lambda: [concepto, concepto])
+        casos = {
+            'alta': lambda pub: sincronizar.ejecutar_alta_cliente(
+                escritor, {}, vals, [], collections.Counter(), pub),
+            'vincular': lambda pub: sincronizar.ejecutar_vincular(
+                escritor, {}, 1, vals, '', collections.Counter(), pub),
+            'conceptos': lambda pub: sincronizar.procesar_conceptos(dos, escritor, pub),
+        }
+        for caso, correr in casos.items():
+            for error, filas_con_error in ((TimeoutError('timed out'), 1),
+                                           (RuntimeError('dato inválido'), 2 if caso == 'conceptos' else 1)):
+                with self.subTest(caso=caso, error=error), \
+                        mock.patch.multiple(odoo, search_read=mock.Mock(return_value=[]),
+                                            search_count=mock.Mock(side_effect=error),
+                                            read=mock.Mock(side_effect=error)), \
+                        mock.patch.object(sincronizar, 'verificar_impuestos'):
+                    filas = []
+                    corta = isinstance(error, TimeoutError)
+                    with self.assertRaises(TimeoutError) if corta else contextlib.nullcontext():
+                        correr(mock.Mock(agregar=filas.append))
+                    self.assertEqual([f['accion'] for f in filas], ['error'] * filas_con_error)   # queda a la vista
 
 
 if __name__ == '__main__':
