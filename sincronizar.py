@@ -300,6 +300,8 @@ def ejecutar_alta_cliente(escritor, fila, vals, avisos, conteo, pub):
         conteo['error'] += 1
         pub.agregar(dict(fila, accion='error', requiere_atencion=True, ejecutada=False,
                          motivo=str(e)[:500]))
+        if isinstance(e, TimeoutError):     # Odoo no contesta: se corta acá y no se espera por cada uno que falta
+            raise
 
 
 def ejecutar_vincular(escritor, fila, partner_id, vals, motivo, conteo, pub):
@@ -332,6 +334,8 @@ def ejecutar_vincular(escritor, fila, partner_id, vals, motivo, conteo, pub):
         conteo['error'] += 1
         pub.agregar(dict(fila, accion='error', requiere_atencion=True, ejecutada=False,
                          motivo=str(e)[:500]))
+        if isinstance(e, TimeoutError):     # Odoo no contesta: se corta acá y no se espera por cada uno que falta
+            raise
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -433,6 +437,8 @@ def procesar_conceptos(acceso, escritor, pub):
             conteo['error'] += 1
             pub.agregar(dict(fila, accion='error', requiere_atencion=True, ejecutada=False,
                              motivo=str(e)[:500]))
+            if isinstance(e, TimeoutError):     # Odoo no contesta: se corta acá y no se espera por cada uno que falta
+                raise
 
     log('Sin cambios (ya están en Odoo): {}  ·  fuera de alcance: {}'.format(
         conteo['sin_cambios'], conteo['fuera_alcance']))
