@@ -37,6 +37,24 @@ _READ_ONLY_METHODS = frozenset({
     'fields_get', 'name_search', 'read_group',
 })
 
+
+class Conexion(xmlrpc.client.SafeTransport):
+    """Una sola conexión para toda la corrida, con límite de espera.
+
+    Sin límite, si Odoo se corta a mitad de una respuesta la corrida queda colgada
+    con el candado del cron tomado y las siguientes no arrancan, sin aviso.
+    """
+
+    def __init__(self, espera=300):
+        super().__init__()
+        self.espera = espera     # segundos sin noticias de Odoo
+
+    def make_connection(self, host):
+        conexion = super().make_connection(host)
+        conexion.timeout = self.espera
+        return conexion
+
+
 _common_proxy = None
 _object_proxy = None
 _db = None
@@ -109,9 +127,10 @@ def _ensure_connected():
     global _common_proxy, _object_proxy, _db, _uid
     if _uid is not None:
         return
-    _common_proxy = xmlrpc.client.ServerProxy('{}/xmlrpc/2/common'.format(config.ODOO_URL))
+    conexion = Conexion()
+    _common_proxy = xmlrpc.client.ServerProxy('{}/xmlrpc/2/common'.format(config.ODOO_URL), transport=conexion)
     _db, _uid = _discover_db_and_authenticate(_common_proxy)
-    _object_proxy = xmlrpc.client.ServerProxy('{}/xmlrpc/2/object'.format(config.ODOO_URL))
+    _object_proxy = xmlrpc.client.ServerProxy('{}/xmlrpc/2/object'.format(config.ODOO_URL), transport=conexion)
 
 
 def _execute_kw(model, method, *args, **kwargs):
